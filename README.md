@@ -1,5 +1,5 @@
 # 🚀 Ansible Practical — by Nkechi Ahanonye
-### Cloud & DevOps Engineer | I turn manual, 3 AM-breaking deployments into 1-min automated pipelines with AWS + Ansible + Terraform | Featured: 15-Module Ansible Lab with real terminal
+### Cloud & DevOps Engineer | I turn 3 AM-breaking deployments into 1-min pipelines with AWS + Ansible + Terraform | Building security-first AI agents on Amazon Bedrock AgentCore | AI Governance on AWS certified
 
 For DevOps students who need relatable, hands-on examples — not textbook theory.
 
@@ -187,7 +187,7 @@ Golden Rule: Never commit plain text passwords. Always use Vault. 🔒
 ### 👩🏽‍💻 About Me
 
 **Nkechi Ahanonye**
-Cloud & DevOps Engineer | I turn manual, 3 AM-breaking deployments into 1-min automated pipelines with AWS + Ansible + Terraform
+Cloud & DevOps Engineer | I turn 3 AM-breaking deployments into 1-min pipelines with AWS + Ansible + Terraform
 
 I teach Ansible, Terraform and CI/CD to the next generation of DevOps engineers through hands-on, project-based learning. No fluff, just real-world projects that get you hired.
 
