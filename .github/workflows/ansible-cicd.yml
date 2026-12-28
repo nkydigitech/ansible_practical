@@ -1,62 +1,55 @@
-name: Ansible CI/CD Pipeline
-
+---
+name: Ansible CI and lab deployment
 on:
   push:
-    branches: [main]
+    branches: [main, cleanup/ansible-lab]
   pull_request:
     branches: [main]
-  workflow_dispatch: # <- This adds the manual button for prod
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  # EVERYONE RUNS THIS - Safe, no real servers touched
-  lint-and-check:
-    name: Lint -> Dry-Run -> Deploy Check
-    runs-on: ubuntu-latest
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ansible-project
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          python-version: "3.11"
+          persist-credentials: false
       - name: Install tools
-        run: pip install ansible ansible-lint yamllint
-      - name: Create dummy secrets for CI
         run: |
-          cat > ansible-project/roles/mysql/vars/secrets.yml << 'EOF'
-          db_name: testdb
-          db_user: testuser
-          db_password: test123
-          EOF
-      - name: 1. yamllint
-        run: yamllint ansible-project/playbook.yml ansible-project/roles/
-      - name: 2. ansible-lint
-        run: cd ansible-project && ansible-lint playbook.yml --skip-list var-naming
-      - name: 3. shellcheck
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r ../requirements.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Lint YAML and Ansible roles
         run: |
-          sudo apt-get install -y shellcheck
-          find ansible-project -name "*.sh" -exec shellcheck {} \; || echo "No shell scripts - OK"
-      - name: 4. syntax-check
-        run: cd ansible-project && ansible-playbook -i inventory-ci.yml playbook.yml --syntax-check
-      - name: 5. check --diff
-        run: cd ansible-project && ansible-playbook -i inventory-ci.yml playbook.yml --check --diff
-      - name: 6. Pipeline Finished
-        run: echo "✅ CI passed - safe to deploy"
-
-  # ONLY RUNS WHEN YOU CLICK THE BUTTON - Real prod
-  deploy-to-prod:
-    name: Deploy to Production (Manual)
-    needs: lint-and-check
-    if: github.event_name == 'workflow_dispatch' # <- Won't run on push
-    runs-on: ubuntu-latest
-    environment: production # <- Add approval in Settings > Environments
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install Ansible
-        run: pip install ansible
-      - name: Deploy to Prod
+          yamllint playbook.yml roles/*/tasks/main.yml
+          ansible-lint --offline playbook.yml roles/*/tasks/main.yml
+      - name: Check playbook syntax and localhost inventory
         run: |
-          echo "This would run: ansible-playbook -i inventory.ini playbook.yml --ask-vault-pass"
-          echo "Add your SSH key and vault password as GitHub Secrets to make it real"
-          # cd ansible-project && ansible-playbook -i inventory.ini playbook.yml --ask-vault-pass
+          ansible-playbook -i inventory.ini playbook.yml --syntax-check
+          ansible -i inventory.ini webservers --list-hosts | grep -w localhost
+      - name: Apply twice and verify the lab on this temporary runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          openssl rand -hex 32 > "$work/pass"
+          printf 'db_name: practice\n' | ansible-vault encrypt --vault-password-file "$work/pass" --output "$work/test.yml" -
+          run_lab() {
+            ansible-playbook -i inventory.ini playbook.yml --vault-password-file "$work/pass" -e "mysql_vault_file=$work/test.yml" "$@"
+          }
+          run_lab
+          run_lab | tee "$work/recap"
+          grep -E '^localhost +:.*changed=0 +unreachable=0 +failed=0' "$work/recap"
+          run_lab --check --diff
+          systemctl is-active --quiet nginx
+          systemctl is-active --quiet mysql
+          test "$(curl -fsS http://127.0.0.1/myapp/)" = 'Hello from Ansible!'

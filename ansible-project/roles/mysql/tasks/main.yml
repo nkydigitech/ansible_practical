@@ -1,17 +1,24 @@
 ---
-- name: Load vault secrets
+- name: Read the lab variables from Vault
   ansible.builtin.include_vars:
-    file: secrets.yml
+    file: "{{ mysql_vault_file | default('secrets.yml') }}"
+    name: mysql_config
+  no_log: true
+
+- name: Check that the lab database name is present
+  ansible.builtin.assert:
+    that:
+      - mysql_config.db_name is defined
+      - mysql_config.db_name | length > 0
+  no_log: true
+
 - name: Install MySQL
   ansible.builtin.apt:
     name: mysql-server
     state: present
-    update_cache: true
-- name: Ensure MySQL is running
+
+- name: Start MySQL and enable it at boot
   ansible.builtin.service:
     name: mysql
     state: started
     enabled: true
-- name: Show db name (using vault variable)
-  ansible.builtin.debug:
-    msg: "Database name is {{ db_name }}"

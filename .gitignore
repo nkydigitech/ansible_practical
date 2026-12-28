@@ -1,0 +1,8 @@
+/.venv/
+.ansible/
+*.retry
+*.pem
+.env
+.vault*
+*.vault-pass
+ansible-project/roles/mysql/vars/local*.yml

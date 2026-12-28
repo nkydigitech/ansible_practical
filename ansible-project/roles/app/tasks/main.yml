@@ -1,12 +1,13 @@
 ---
 - name: Create app directory
   ansible.builtin.file:
-    path: /var/www/myapp
+    path: /var/www/html/myapp
     state: directory
-    owner: www-data
+    owner: root
     mode: '0755'
+
 - name: Deploy index page
   ansible.builtin.copy:
     content: "Hello from Ansible!"
-    dest: /var/www/myapp/index.html
+    dest: /var/www/html/myapp/index.html
     mode: '0644'

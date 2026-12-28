@@ -1,5 +1,5 @@
 ---
-- name: My First Ansible Project
+- name: Configure a local Ubuntu web and database lab
   hosts: webservers
   become: true
   roles:
